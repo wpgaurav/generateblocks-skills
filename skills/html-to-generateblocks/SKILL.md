@@ -2,7 +2,7 @@
 name: html-to-generateblocks
 description: Convert HTML/CSS layouts to GenerateBlocks V2 format with inline styles
 metadata:
-  version: 2.2.0
+  version: 2.3.0
   author: Gaurav Tiwari
   updated: '2026-11-28'
   trigger:

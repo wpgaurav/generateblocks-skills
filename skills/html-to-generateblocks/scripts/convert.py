@@ -32,6 +32,13 @@ ap.add_argument("--section-name", action="append", default=[], metavar="ID=NAME"
 ap.add_argument("--shortcode", action="append", default=[], metavar="CLASS=TEMPLATE",
                 help="replace a rendered widget whose class list contains CLASS with a core/shortcode block; "
                      "{attr} reads the element's attributes, e.g. 'my-form=[my_form id=\"{data-id}\"]'")
+ap.add_argument("--state-capture", action="append", default=[], metavar="FILE=SELECTOR",
+                help="capture taken in another page state (theme mode etc.); rules that match only there become "
+                     "&:is(SELECTOR *) branches, e.g. 'cap-dark.json=html[data-theme=\"dark\"]'")
+ap.add_argument("--state-base", help="light/default capture taken the same way as the --state-capture files "
+                "(same URL and login state); defaults to --capture")
+ap.add_argument("--extra-style", action="append", default=[], metavar="CLASS=DECLS",
+                help="deliberate addition for source elements with this class, e.g. 'more-link=margin-top:32px'")
 ap.add_argument("--open-capture", help="capture.py --open-details output: [open] rules become accordion open states")
 ap.add_argument("--align-full", action="store_true", help="give the root align:full (lifts editor width caps)")
 ap.add_argument("--reverts-state", help="JSON file that keeps revert decisions across runs")
@@ -641,6 +648,42 @@ if ARGS.open_capture:
                               r["spec"], r["o"], r["layer"], r["decls"], "open:" + r["sel"])
                 stats["open-state rule hits"] += 1
 
+# rules that match only in another page state (theme mode): &:is(<outer> *) branches
+def _split_top(sel):
+    out, depth, cur = [], 0, ""
+    for ch in sel:
+        if ch in "([": depth += 1
+        if ch in ")]": depth -= 1
+        if ch == "," and depth == 0: out.append(cur.strip()); cur = ""; continue
+        cur += ch
+    return out + ([cur.strip()] if cur.strip() else [])
+_base_hits = defaultdict(set)
+_state_base = json.loads(Path(ARGS.state_base).read_text())["rules"] if ARGS.state_base else RULES
+for r in _state_base: _base_hits[(r["o"], r["sel"])] |= {t for t, _ in r["hits"]}
+for _spec in ARGS.state_capture:
+    _file, _, _outer = _spec.partition("=")
+    _SC = json.loads(Path(_file).read_text())
+    if len(_SC["nodes"]) != len(N):
+        notes.append(f"state capture {_file} has a different node count; skipped"); continue
+    _token = ":is(" + ", ".join(p + " *" for p in _split_top(_outer)) + ")"
+    for r in _SC["rules"]:
+        for tgt, wits in r["hits"]:
+            if tgt in _base_hits.get((r["o"], r["sel"]), ()) or (tgt not in TARGET and tgt != root_dom): continue
+            wit = tuple(sorted((w, norm_states(s)) for w, s in wits))
+            if any(w not in TARGET for w, _ in wit): continue
+            add_entry(tgt, r["pe"], r["media"], r["container"], tuple(sorted(set(norm_states(r["self"])) | {_token})), wit,
+                      r["spec"], r["o"], r["layer"], r["decls"], "state:" + r["sel"])
+            stats["state-capture rule hits"] += 1
+
+# deliberate additions (--extra-style): above source rules, below inline styles
+for _spec in ARGS.extra_style:
+    _cls, _, _decls = _spec.partition("=")
+    _parsed = [[d.split(":", 1)[0].strip(), d.split(":", 1)[1].strip(), False] for d in _decls.split(";") if ":" in d]
+    for i, n in enumerate(N):
+        if _cls in (n["attrs"].get("class") or "").split() and i in TARGET:
+            add_entry(i, "", "", "", (), (), (98, 0, 0), 10**7 - 1, False, _parsed, "extra-style")
+            stats["extra-style targets"] += 1
+
 # inline style attributes
 for i, n in enumerate(N):
     if n.get("inline") and (i in TARGET or i == root_dom):
@@ -772,7 +815,8 @@ for (i, pe), props in REVERTED.items():
     add_entry(i, pe, "", "", (), (), (-6, 0, 0), -3, False, [[p, "revert", False] for p in sorted(props)], "theme-revert")
 stats["theme reverts"] = sum(len(v) for v in REVERTED.values())
 pc = CAP["parentComputed"]
-ctx = [[p, pc[p], False] for p in ("font-family", "font-size", "line-height", "color", "font-weight", "letter-spacing") if pc.get(p)]
+# typography only: a computed colour would freeze one theme mode
+ctx = [[p, pc[p], False] for p in ("font-family", "font-size", "line-height", "font-weight", "letter-spacing") if pc.get(p)]
 add_entry(root_dom, "", "", "", (), (), (-9, 0, 0), -2, False, ctx, "parent-computed")
 
 def cond_key(e): return (e.media, e.cont, e.self, e.wit)

@@ -68,6 +68,9 @@ Useful options of `convert.py`:
 | Option | Use |
 |---|---|
 | `--section-name ID=NAME` | Name uniqueIds inside the element with that id (default: a slug of each section or top-level id) |
+| `--state-capture FILE=SELECTOR` | A capture taken in another page state, e.g. `capture.py --html-attr data-theme=dark`. Rules that match only there become `&:is(SELECTOR *)` branches on the affected blocks, so theme modes keep working. For system dark mode, capture with `--html-attr data-theme= --color-scheme dark` and pass `'html:not([data-theme]),html[data-theme="auto"]'` |
+| `--state-base FILE` | The default-state capture taken the same way as the state captures (same URL, same login state); rule numbering must match |
+| `--extra-style CLASS=DECLS` | A deliberate addition for source elements with that class, e.g. `more-link=margin-top:32px`; ranks above source rules |
 | `--open-capture FILE` | A capture taken with `--open-details`. Rules that match only when `<details>` are open (`details[open] summary`) become `gb-accordion__item-open` states |
 | `--shortcode CLASS=TEMPLATE` | Replace a rendered widget (a form, an embed) whose class list contains CLASS with a core Shortcode block; `{attr}` fills from the element, e.g. `my-form=[my_form id="{data-id}"]`. Its internal elements are styled from the wrapper block (`& .field`) |
 | `--align-full` | Root gets `align:full`, which lifts the editor's width cap on GB's root wrapper (troubleshooting.md) |
@@ -109,6 +112,15 @@ Useful options of `convert.py`:
   raised with a repeated base class, together with their whole property family
   and every branch; theme-only properties whose computed value differs from the
   source get `revert` (troubleshooting.md, "Theme content styles win").
+
+## Theme modes and colours
+
+The converter never freezes a computed colour: inherited context from outside the
+root carries typography only, so text colour keeps following the site theme. Source
+colour tokens that a theme mode overrides (`html[data-theme="dark"] .page{--ink:...}`)
+need a state capture each; a light-only capture silently drops them. When the source
+page has been replaced already, render the original content in a temporary draft and
+capture its saved preview with `capture.py --html FILE --url URL`.
 
 ## CSSOM traps the capture handles
 

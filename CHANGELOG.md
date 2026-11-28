@@ -3,6 +3,38 @@
 Notable changes to GenerateBlocks Skills. Entries describe this repository, not
 releases of the GenerateBlocks plugins themselves.
 
+## [2026.11.28.3] - 2026-11-28
+
+Dark mode for rendered-page conversions. The converted page from 2026.11.28.2
+kept light-mode colours in a dark theme; after this change it matched its
+source in light, `data-theme="dark"` and system dark mode (no text or
+background colour differences across 172 text runs).
+
+### Added
+
+- `html-to-generateblocks` 2.3.0: `convert.py --state-capture FILE=SELECTOR`
+  turns rules that match only in another page state into `&:is(SELECTOR *)`
+  branches on the affected blocks, so theme-mode colour tokens survive.
+  `--state-base FILE` names the default-state capture to compare against when
+  the state captures come from a different URL or login state.
+- `convert.py --extra-style CLASS=DECLS` for deliberate additions to source
+  elements with a class (ranked above source rules, below inline styles).
+- `capture.py --html-attr NAME=VALUE` (set or remove an `<html>` attribute such
+  as `data-theme` before capturing), `--color-scheme light|dark`
+  (`prefers-color-scheme` emulation), and `--html FILE` (serve saved HTML under
+  `--url`, e.g. a logged-in draft preview when the original page is gone).
+
+### Fixed
+
+- The root no longer gets the computed `color` inherited from outside the
+  converted element. That value froze one theme mode's text colour; inherited
+  context now carries typography only.
+
+### Documentation
+
+- `rendered-page-conversion.md`: the new options and a "Theme modes and
+  colours" section on capturing each mode.
+
 ## [2026.11.28.2] - 2026-11-28
 
 Findings from converting a second production page (about 600 elements with a
