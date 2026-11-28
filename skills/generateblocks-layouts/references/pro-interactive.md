@@ -84,6 +84,28 @@ classes) is generated. Build one accordion in the editor, copy its serialized
 markup as your template, then replicate items. Do not invent the rendered
 HTML from the block comments alone.
 
+Verified on Pro 2.8 (native save output plus an editor round trip):
+
+- Saved classes follow the tabs pattern: base class, plus `{base}-{uniqueId}`
+  when styled. An `openByDefault` item also carries `gb-accordion__item-open`.
+  The toggle icon saves `<span class="gb-accordion__toggle-icon-open">` and
+  `<span class="gb-accordion__toggle-icon-close">` around the two SVGs; neither
+  icon is stored in the comment JSON.
+- On load the editor adds `htmlAttributes.id` to every toggle
+  (`gb-accordion-toggle-{uniqueId}`) and content (`gb-accordion-content-{uniqueId}`).
+  Write them yourself or the post opens dirty.
+- "Keep multiple items open" is `htmlAttributes:{"data-accordion-multiple-open":true}`
+  on the accordion (HTML `data-accordion-multiple-open="true"`). Without it,
+  opening one item closes its siblings; native `<details>` lists need it.
+- The plugin hides closed content with `max-height:0; overflow:hidden;
+  visibility:hidden` on `.gb-accordion__content`. Keep the content block
+  unstyled and put padding on a child block; padding on the content itself
+  stays visible as a gap under every closed item. Never set `display`,
+  `max-height` or `visibility` there.
+- Open-state styling: `&.gb-accordion__item-open` on the item, and
+  `&.gb-accordion__item-open .gb-accordion__toggle-{id}` (or any child class) for
+  descendants.
+
 ## 2. Tabs
 
 ```

@@ -272,10 +272,13 @@ Two working approaches:
 <!-- /wp:generateblocks/shape -->
 ```
 
-SVG attribute order in the body matters for round-trip stability — write:
-`stroke-linejoin`, `stroke-linecap`, `stroke-width`, `stroke`, `fill`,
-`viewBox`, `height`, `width` (the editor's observed reorder). More patterns:
-`svg-icons.md`.
+Give the SVG `xmlns="http://www.w3.org/2000/svg"`. With it the editor keeps the
+SVG exactly as written. Without it the editor re-sanitizes the SVG on load:
+attributes come back in reverse order (`stroke-linejoin`, `stroke-linecap`,
+`stroke-width`, `stroke`, `fill`, `viewBox`, `height`, `width` is that reversal
+of the common source order), `viewbox` becomes `viewBox`, and the post opens
+dirty even though the block validates (verified 2026-11-28 on two converted
+pages). More patterns: `svg-icons.md`.
 
 ---
 

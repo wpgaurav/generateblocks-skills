@@ -85,6 +85,9 @@ implementations unless debugging requires it.
   follows its opening tag directly and its last child is followed directly by
   the closing tag (see `examples/basic/`). Without the blank line every block
   still validates, but the editor re-serializes the page and marks it dirty.
+- Give every inline SVG in a Shape block `xmlns="http://www.w3.org/2000/svg"`.
+  Without it the editor re-sanitizes the SVG on load (reordered attributes,
+  `viewBox` case) and the post opens dirty, although the block stays valid.
 - Never hook styles to `htmlAttributes.id` (`#id` selectors or `:where(#id)`
   lists). The editor does not print block IDs on its wrappers, so such rules
   style the frontend and leave the editor canvas unstyled. Style each block

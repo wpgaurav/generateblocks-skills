@@ -31,6 +31,8 @@ Requires Python 3 and Playwright (`pip install playwright && playwright install 
 # 1. Capture the source at desktop and mobile widths
 python3 scripts/capture.py --url https://example.com/ --root "main#content" --width 1440 --out cap-1440.json
 python3 scripts/capture.py --url https://example.com/ --root "main#content" --width 390  --out cap-390.json
+#    pages with <details>: one more capture with every item opened
+python3 scripts/capture.py --url https://example.com/ --root "main#content" --width 1440 --open-details --out cap-open-1440.json
 
 # 2. Measurement build: no theme reverts yet
 python3 scripts/convert.py --capture cap-1440.json --scope POST_ID --origin https://example.com \
@@ -47,6 +49,7 @@ python3 scripts/theme_measure.py --html draft.html --url https://example.com/pre
 # 4. Final build with collisions resolved; keep revert decisions across runs
 python3 scripts/convert.py --capture cap-1440.json --live-capture cap-390.json \
     --theme theme-1440.json --theme theme-390.json --reverts-state reverts.json \
+    --open-capture cap-open-1440.json \
     --scope POST_ID --origin https://example.com --align-full --out page.html
 python3 ../generateblocks-layouts/scripts/preflight.py page.html --id-scope POST_ID
 #    write, read back, verify_roundtrip.py, save the new preview as draft.html
@@ -65,6 +68,7 @@ Useful options of `convert.py`:
 | Option | Use |
 |---|---|
 | `--section-name ID=NAME` | Name uniqueIds inside the element with that id (default: a slug of each section or top-level id) |
+| `--open-capture FILE` | A capture taken with `--open-details`. Rules that match only when `<details>` are open (`details[open] summary`) become `gb-accordion__item-open` states |
 | `--shortcode CLASS=TEMPLATE` | Replace a rendered widget (a form, an embed) whose class list contains CLASS with a core Shortcode block; `{attr}` fills from the element, e.g. `my-form=[my_form id="{data-id}"]`. Its internal elements are styled from the wrapper block (`& .field`) |
 | `--align-full` | Root gets `align:full`, which lifts the editor's width cap on GB's root wrapper (troubleshooting.md) |
 | `--root-tag div` | Templates already provide `<main>`; do not nest a second one |
@@ -83,7 +87,12 @@ Useful options of `convert.py`:
   becomes Shape with `display:contents` on the wrapper so the svg stays the flex
   item. CSS mask icons (`mask:url(icon.svg)` on an empty element) are fetched,
   sanitized to the SVG allowlist, recoloured to `currentColor` and placed as Shape.
-- **Interactions.** An ARIA tablist with matching tabpanels becomes Pro Tabs;
+- **Interactions.** A list of `<details>` becomes a Pro Accordion with
+  "Keep multiple items open" on: `summary` becomes the toggle button (browser
+  button defaults reset), an empty decorative span in it becomes the toggle
+  icon with plus/minus SVGs coloured from the source's `::before`/`::after`
+  bars, and the answer goes inside an unstyled accordion-content. An ARIA
+  tablist with matching tabpanels becomes Pro Tabs;
   the selected button's extra styles become a `gb-block-is-current` branch and
   hidden panels get the open panel's values (`pro-interactive.md`). Other
   scripted behaviour is not carried.

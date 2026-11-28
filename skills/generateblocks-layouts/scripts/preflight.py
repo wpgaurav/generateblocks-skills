@@ -482,6 +482,13 @@ def main():
     else:
         O("sibling blocks separated by a blank line")
 
+    shape_svgs = re.findall(r'<!-- wp:generateblocks/shape [^\n]*-->\n<span[^>]*>(<svg[^>]*>)', src)
+    no_xmlns = sum(1 for tag_ in shape_svgs if 'xmlns=' not in tag_)
+    if no_xmlns:
+        W(f"{no_xmlns} Shape SVGs without xmlns (the editor re-sanitizes them on load and the post opens dirty)")
+    elif shape_svgs:
+        O("Shape SVGs carry xmlns")
+
     id_keys, data_quote, mixed_sides = [], [], []
     for name, raw, attrs in parsed_blocks:
         uid = attrs.get('uniqueId', '?')

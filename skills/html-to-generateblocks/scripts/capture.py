@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Capture a rendered page for convert.py: DOM, matching CSS rules, computed values.
 
+Pages with <details> also need a second capture with --open-details, passed to
+convert.py as --open-capture, so [open]-state rules become accordion open states.
+
     python3 capture.py --url https://example.com/ --root "main#content" --width 1440 --out capture-1440.json
 
 The page is scrolled to the end first so scroll-triggered reveals settle.
@@ -18,6 +21,7 @@ ap.add_argument("--root", required=True, help="CSS selector of the element to co
 ap.add_argument("--width", type=int, default=1440)
 ap.add_argument("--out", required=True)
 ap.add_argument("--storage-state", help="Playwright storage state JSON for logged-in pages")
+ap.add_argument("--open-details", action="store_true", help="open every <details> first (for convert.py --open-capture)")
 a = ap.parse_args()
 
 js = (Path(__file__).parent / "extract.js").read_text()
@@ -30,6 +34,8 @@ with sync_playwright() as p:
     for y in range(0, h + 900, 600):
         pg.evaluate(f"window.scrollTo(0,{y})"); time.sleep(0.08)
     pg.evaluate("window.scrollTo(0,0)"); time.sleep(1.0)
+    if a.open_details:
+        pg.evaluate("document.querySelectorAll('details').forEach(d => { d.open = true; })"); time.sleep(0.5)
     data = pg.evaluate(js, [a.root, CVPROPS])
     data["width"] = a.width
     Path(a.out).write_text(json.dumps(data))

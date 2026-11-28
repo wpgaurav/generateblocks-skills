@@ -337,6 +337,18 @@ class PreflightTests(unittest.TestCase):
         good = self.run_preflight(self.element_markup({'backgroundImage': 'url("' + svg.replace("'", '%27') + '")'}) + '\n')
         self.assertEqual(good.returncode, 0, good.stdout)
 
+    def test_shape_svg_without_xmlns_warns(self):
+        uid = make_unique_id('icon', 42, 1)
+        attrs = ordered('shape', {'uniqueId': uid, 'className': 'gb-shape'})
+        def shape(svg_open):
+            return ('<!-- wp:generateblocks/shape ' + serialize_attrs(attrs) + ' -->\n'
+                    f'<span class="gb-shape">{svg_open}<path d="M5 12h14"></path></svg></span>\n'
+                    '<!-- /wp:generateblocks/shape -->\n')
+        bare = self.run_preflight(shape('<svg viewBox="0 0 24 24">'))
+        self.assertIn('Shape SVGs without xmlns', bare.stdout)
+        good = self.run_preflight(shape('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">'))
+        self.assertIn('Shape SVGs carry xmlns', good.stdout)
+
     def test_mixed_logical_and_physical_sides_warn(self):
         result = self.run_preflight(self.element_markup({'marginBlockEnd': '1rem', 'marginBottom': '0'}) + '\n')
         self.assertEqual(result.returncode, 0, result.stdout)

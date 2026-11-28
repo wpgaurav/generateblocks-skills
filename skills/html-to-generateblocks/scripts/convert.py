@@ -32,6 +32,7 @@ ap.add_argument("--section-name", action="append", default=[], metavar="ID=NAME"
 ap.add_argument("--shortcode", action="append", default=[], metavar="CLASS=TEMPLATE",
                 help="replace a rendered widget whose class list contains CLASS with a core/shortcode block; "
                      "{attr} reads the element's attributes, e.g. 'my-form=[my_form id=\"{data-id}\"]'")
+ap.add_argument("--open-capture", help="capture.py --open-details output: [open] rules become accordion open states")
 ap.add_argument("--align-full", action="store_true", help="give the root align:full (lifts editor width caps)")
 ap.add_argument("--reverts-state", help="JSON file that keeps revert decisions across runs")
 ap.add_argument("--no-revert", action="store_true", help="skip theme reverts (use for the measurement build)")
@@ -116,6 +117,9 @@ def sanitize_svg(src, mask_icon=False):
             if t == "svg":
                 names = {k for k, _ in keep}
                 if "aria-hidden" not in names: keep.append(("aria-hidden", "true"))
+                # without xmlns the editor re-sanitizes the SVG on load (attribute order and
+                # case change) and the post opens dirty
+                if "xmlns" not in names: keep.insert(0, ("xmlns", "http://www.w3.org/2000/svg"))
                 keep = [(k, v) for k, v in keep if k not in ("width", "height")] if mask_icon else keep
             a = "".join(f' {k}="{H.escape(v, quote=True)}"' for k, v in keep)
             out.append(f"<{t}{a}{' /' if closed else ''}>")
@@ -208,6 +212,13 @@ EXCLUDE = defaultdict(set)
 ICON_BOX = []
 SHAPE_CONTENTS = []
 TABS = []
+ACC_ICONS = []    # accordion toggle icons converted from decorative summary spans
+OPEN = ".gb-accordion__item-open"
+ACC_PLUS = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 0v10M0 5h10" stroke="currentColor" stroke-width="2" fill="none"></path></svg>'
+ACC_MINUS = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 5h10" stroke="currentColor" stroke-width="2" fill="none"></path></svg>'
+BUTTON_RESET = [("font", "inherit"), ("color", "inherit"), ("background", "none"), ("border", "0"), ("border-radius", "0"),
+                ("margin", "0"), ("padding", "0"), ("text-align", "left"), ("width", "100%"), ("display", "block"),
+                ("letter-spacing", "inherit"), ("text-transform", "inherit")]
 MASK_PROPS = {"background", "background-color", "background-image", "mask", "mask-image", "-webkit-mask", "-webkit-mask-image",
               "mask-size", "-webkit-mask-size", "mask-position", "-webkit-mask-position", "mask-repeat", "-webkit-mask-repeat"}
 DROP_ATTRS = {"class", "style", "hidden", "data-ready"}
@@ -366,6 +377,66 @@ def tabs_parts(i):
 
 TAB_STATE_ATTRS = {"aria-selected", "aria-controls", "aria-labelledby", "tabindex", "data-brief-tab", "type"}
 
+def details_list(i):
+    ek = ekids(i)
+    return bool(ek) and all(tag(v) == "details" for v in ek)
+
+def build_acc_item(d):
+    it = mk("accordion-item", d, tag="div")
+    if "open" in attrs(d): it["openByDefault"] = True
+    ha = html_attrs(d, {"open"})
+    if ha: it["attrs"] = ha
+    TARGET[d] = (it, [])
+    summ = next((v for v in ekids(d) if tag(v) == "summary"), None)
+    children = []
+    if summ is not None:
+        tg = mk("accordion-toggle", summ, tag="button")
+        ha = html_attrs(summ)
+        ha.setdefault("id", f"gb-accordion-toggle-{tg['uid']}")   # the editor adds this id on load
+        tg["attrs"] = ha
+        TARGET[summ] = (tg, [])
+        UA_EXTRA[summ] = BUTTON_RESET
+        icon_dom = next((v for v in ekids(summ) if tag(v) in ("span", "i", "b") and not has_text(v) and not ekids(v)), None)
+        out, run = [], []
+        def flush():
+            nonlocal run
+            if run and any((k == "t" and v.strip()) or (k == "e" and has_text(v)) for k, v in run):
+                tb = inline_run_block(run)
+                if tb: out.append(tb)
+            run = []
+        for k, v in kids(summ):
+            if k == "e" and v == icon_dom:
+                flush()
+                ic = mk("accordion-toggle-icon", v, tag="span", openIcon=ACC_PLUS, closeIcon=ACC_MINUS)
+                TARGET[v] = (ic, [])
+                UA_EXTRA[v] = [("display", "inline-flex"), ("align-items", "center"), ("justify-content", "center")]
+                ACC_ICONS.append(ic); out.append(ic); continue
+            if k == "e" and skip(v): continue
+            if k == "e" and not (text_like(v) and (tag(v) in RT_ALLOWED or tag(v) in RT_TO_SPAN)):
+                flush(); out.extend(conv(v, tg)); continue
+            run.append((k, v))
+        flush()
+        tg["children"] = out
+        children.append(tg)
+    content = mk("accordion-content", None, tag="div")   # unstyled: the plugin clips it with max-height
+    content["attrs"] = OrderedDict([("id", f"gb-accordion-content-{content['uid']}")])  # added by the editor on load
+    content["children"] = [c for v in ekids(d) if v != summ for c in conv(v, content)]
+    children.append(content)
+    it["children"] = children
+    stats["accordion items"] += 1
+    return it
+
+def build_accordion(i, items):
+    acc_tag = tag(i) if i is not None and tag(i) in ("div", "section", "aside", "nav", "ul", "ol", "li") else "div"
+    acc = mk("accordion", i, tag=acc_tag)
+    ha = html_attrs(i) if i is not None else OrderedDict()
+    ha["data-accordion-multiple-open"] = True   # <details> open independently; Pro's "Keep multiple items open"
+    acc["attrs"] = ha
+    if i is not None:
+        TARGET[i] = (acc, [])
+    acc["children"] = [build_acc_item(d) for d in items]
+    return acc
+
 def build_tabs(i, tl, st):
     buttons = [v for v in ekids(tl) if attrs(v).get("role") == "tab"]
     panels = [v for v in ekids(st) if attrs(v).get("role") == "tabpanel"]
@@ -486,6 +557,10 @@ def _conv(i, parent):
         b = text_block(i, "button", icon=edge_icon(i))
         stats["button"] += 1
         return [b]
+    if t == "details":
+        return [build_accordion(None, [i])]
+    if details_list(i):
+        return [build_accordion(i, ekids(i))]
     tp = tabs_parts(i)
     if tp:
         tb = build_tabs(i, *tp)
@@ -534,6 +609,37 @@ for r in RULES:
         inh = [d for d in r["decls"] if d[0].startswith("--") or d[0] in INHERITED]
         if inh and not r["pe"] and not r["self"]:
             add_entry(root_dom, "", r["media"], r["container"], (), (), (-1, 0, 0), r["o"], r["layer"], inh, "outer:" + r["sel"])
+
+# [open]-state rules from a capture taken with every <details> opened
+if ARGS.open_capture:
+    _OC = json.loads(Path(ARGS.open_capture).read_text())
+    if len(_OC["nodes"]) != len(N):
+        notes.append("open capture has a different node count; open states skipped")
+    else:
+        _closed = defaultdict(set)
+        for r in RULES: _closed[(r["o"], r["sel"])] |= {t for t, _ in r["hits"]}
+        _par = {}
+        for _i, _n in enumerate(N):
+            for _k, _v in _n["kids"]:
+                if _k == "e": _par[_v] = _i
+        def _details_of(t):
+            while t is not None:
+                if tag(t) == "details": return t
+                t = _par.get(t)
+            return None
+        for r in _OC["rules"]:
+            for tgt, wits in r["hits"]:
+                if tgt in _closed.get((r["o"], r["sel"]), ()) or tgt not in TARGET: continue
+                d = _details_of(tgt)
+                if d is None or d not in TARGET: continue
+                wit = tuple(sorted((w, norm_states(s)) for w, s in wits))
+                if tgt == d:
+                    add_entry(tgt, r["pe"], r["media"], r["container"], tuple(sorted(set(norm_states(r["self"])) | {OPEN})), wit,
+                              r["spec"], r["o"], r["layer"], r["decls"], "open:" + r["sel"])
+                else:
+                    add_entry(tgt, r["pe"], r["media"], r["container"], norm_states(r["self"]), tuple(sorted(set(wit) | {(d, (OPEN,))})),
+                              r["spec"], r["o"], r["layer"], r["decls"], "open:" + r["sel"])
+                stats["open-state rule hits"] += 1
 
 # inline style attributes
 for i, n in enumerate(N):
@@ -790,6 +896,20 @@ for buttons, panels, sel in TABS:
                 E[x][(pe, (k[0], k[1], (".gb-tabs__item-open",), k[3]), p)] = val
 emits = [(tgt, pe, k, p, v, imp) for tgt, d in E.items() for (pe, k, p), (v, imp) in d.items()]
 
+# accordion icons: the source drew +/- with ::before/::after bars; the SVG icons take
+# the bar colour as `color` and the bar length as their size
+_icon_doms = {ic["_dom"]: ic for ic in ACC_ICONS}
+_kept = []
+for tgt, pe, k, p, v, imp in emits:
+    if tgt in _icon_doms and pe in ("::before", "::after"):
+        if p in ("background", "background-color"):
+            _kept.append((tgt, "", k, "color", v, imp))
+        elif p == "width" and not (k[0] or k[1] or k[2] or k[3]):
+            _icon_doms[tgt]["_bar"] = v
+        continue
+    _kept.append((tgt, pe, k, p, v, imp))
+emits = list(dict.fromkeys(_kept))
+
 def prop_name(p):
     if p.startswith("--"): return p
     if p.startswith("-"):
@@ -807,7 +927,9 @@ def atrule(k):
 # ---------------------------------------------------------------- per-block emission (skill rules)
 from gb_serialize import build_css, serialize_attrs, ordered
 
-PRO_BASE = {"tabs": "gb-tabs", "tabs-menu": "gb-tabs__menu", "tab-menu-item": "gb-tabs__menu-item",
+PRO_BASE = {"accordion": "gb-accordion", "accordion-item": "gb-accordion__item", "accordion-toggle": "gb-accordion__toggle",
+            "accordion-toggle-icon": "gb-accordion__toggle-icon", "accordion-content": "gb-accordion__content",
+            "tabs": "gb-tabs", "tabs-menu": "gb-tabs__menu", "tab-menu-item": "gb-tabs__menu-item",
             "tab-items": "gb-tabs__items", "tab-item": "gb-tabs__item"}
 FREE_PREFIX = {"element": "gb-element", "text": "gb-text", "media": "gb-media", "shape": "gb-shape"}
 
@@ -868,7 +990,9 @@ def sel_spec(sel):
     c = len(re.findall(r"(?:^|[\s>+~(])([a-z][a-z0-9]*)", " " + sel)) + len(re.findall(r"::[\w-]+", sel))
     return (a, b, c)
 
-BOOST_CLS = {"element": ".gb-element", "media": ".gb-media", "shape": ".gb-shape", "tabs": ".gb-tabs",
+BOOST_CLS = {"accordion": ".gb-accordion", "accordion-item": ".gb-accordion__item", "accordion-toggle": ".gb-accordion__toggle",
+             "accordion-toggle-icon": ".gb-accordion__toggle-icon", "accordion-content": ".gb-accordion__content",
+             "element": ".gb-element", "media": ".gb-media", "shape": ".gb-shape", "tabs": ".gb-tabs",
              "tabs-menu": ".gb-tabs__menu", "tab-menu-item": ".gb-tabs__menu-item", "tab-items": ".gb-tabs__items", "tab-item": ".gb-tabs__item"}
 def boost_prefix(b):
     if b["type"] == "text": return "&:not(#gb)" if b.get("icon") else "&.gb-text"
@@ -953,6 +1077,10 @@ flush_placements()
 # shapes: svg wrappers neutral; mask icons fill their box
 for b, kind in SHAPE_CONTENTS:
     put(b, "", "&" if kind == "shape" else "& > .gb-shape", "display", "contents")
+for ic in ACC_ICONS:
+    size = ic.get("_bar") or "10px"
+    for p2, v2 in (("width", size), ("height", size), ("display", "block")):
+        put(ic, "", "& svg", p2, v2)
 for b, kind in ICON_BOX:
     key = "& svg" if kind == "shape" else "& > .gb-shape > svg"
     for p2, v2 in (("width", "100%"), ("height", "100%"), ("display", "block")):
@@ -973,7 +1101,7 @@ stats["styled blocks"] = sum(1 for b in BLOCKS if b["styles"])
 def esc_attr(v): return H.escape(str(v), quote=True)
 
 def html_attr_str(ha):
-    return "".join(f' {k}="{esc_attr(v)}"' for k, v in ha.items())
+    return "".join(f' {k}="{esc_attr(str(v).lower() if isinstance(v, bool) else v)}"' for k, v in ha.items())
 
 def sorted_styles(st):
     """Base props first (sorted at compile time anyway), then branches, then at-rules."""
@@ -999,8 +1127,12 @@ def ser(b):
         if st: a["styles"] = st; a["css"] = build_css("." + id_class(b), st)
         if ha: a["htmlAttributes"] = ha
         if b.get("tabItemOpen"): a["tabItemOpen"] = True
-        cls = base + (f" {id_class(b)}" if st else "")
+        if b.get("openByDefault"): a["openByDefault"] = True
+        cls = base + (f" {id_class(b)}" if st else "") + (" gb-accordion__item-open" if b.get("openByDefault") else "")
         name = f"generateblocks-pro/{t}"
+        if t == "accordion-toggle-icon":
+            kids_html = (f'<span class="gb-accordion__toggle-icon-open">{b["openIcon"]}</span>'
+                         f'<span class="gb-accordion__toggle-icon-close">{b["closeIcon"]}</span>')
         return (f"<!-- wp:{name} {serialize_attrs(a)} -->\n<{b['tag']} class=\"{cls}\"{html_attr_str(ha or {})}>"
                 f"{kids_html}</{b['tag']}>\n<!-- /wp:{name} -->")
     pre = FREE_PREFIX[t]

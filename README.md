@@ -272,7 +272,7 @@ Block format (Option A — the plugin auto-injects the id-class):
 ## Limitations
 
 - **External URLs need the conversion scripts** — the HTML skill's `scripts/` capture a rendered page with Playwright; without them, provide HTML, screenshots, or descriptions
-- **Converted pages are heavy** — per-block local styles repeat what one stylesheet shared (expect 1–2 MB of block markup for a long page); animations and non-Tabs scripts are not carried
+- **Converted pages are heavy** — per-block local styles repeat what one stylesheet shared (expect 1–2 MB of block markup for a long page); animations and scripts other than tabs and `<details>` lists (converted to Pro Tabs/Accordion) are not carried
 - **No custom JavaScript** — interactions are CSS-only, plus GB Pro's built-in
   JS blocks (accordion, tabs, carousel, overlays, instant pagination)
 - **Placeholder images** — Replace with real images after generation

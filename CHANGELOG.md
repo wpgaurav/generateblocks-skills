@@ -3,6 +3,40 @@
 Notable changes to GenerateBlocks Skills. Entries describe this repository, not
 releases of the GenerateBlocks plugins themselves.
 
+## [2026.11.28.2] - 2026-11-28
+
+Findings from converting a second production page (about 600 elements with a
+`<details>` FAQ), verified in the native editor (all blocks valid, post not
+dirty, byte-identical re-serialization) and against the source at 1440px and
+390px.
+
+### Added
+
+- `html-to-generateblocks` 2.2.0: `<details>` lists convert to a Pro Accordion
+  with "Keep multiple items open". `summary` becomes the toggle button with
+  browser button defaults reset; an empty decorative span in it becomes the
+  toggle icon (plus/minus SVGs coloured from the source's `::before`/`::after`
+  bars); the answer sits inside an unstyled accordion-content.
+- `capture.py --open-details` and `convert.py --open-capture`: rules that match
+  only while `<details>` are open become `gb-accordion__item-open` states.
+- Preflight warns about Shape SVGs without `xmlns`. One new test.
+
+### Fixed
+
+- The editor re-sanitizes a Shape SVG that has no `xmlns` (reversed attribute
+  order, `viewBox` case), so the post opened dirty. The converter now adds
+  `xmlns`, and `examples/svg/icons.html` carries it.
+- Converted accordions now include the toggle and content `id`s the editor adds
+  on load (`gb-accordion-toggle-{id}`, `gb-accordion-content-{id}`).
+
+### Documentation
+
+- Pro Accordion (`pro-interactive.md`): saved classes, editor-added ids, the
+  multiple-open attribute, why the content block must stay unstyled (the
+  plugin clips it with `max-height:0`), and open-state selectors.
+- `block-types.md` and the authoring contract: `xmlns` keeps a Shape SVG as
+  written; the old "observed reorder" note was the symptom of a missing `xmlns`.
+
 ## [2026.11.28] - 2026-11-28
 
 Findings from converting a long production homepage (about 1,400 elements,
