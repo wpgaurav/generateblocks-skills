@@ -9,7 +9,7 @@ Use Pro features only when the user has GB Pro installed. If unsure, default
 to free-plugin patterns and say in chat which parts would need Pro.
 
 Status note (October 2026): free 2.5.0 and Pro 2.8.0 are stable and active on
-gauravtiwari.org (WordPress 7.1.3). Both require WordPress 6.7 or later; free
+a production site (WordPress 7.1.3). Both require WordPress 6.7 or later; free
 requires PHP 7.2+ and Pro requires PHP 7.4+. Recheck the target instead of assuming these
 versions. GenerateBlocks 2.3 disabled the legacy core Additional CSS field on
 GB blocks by default; Pro 2.6 added the structured CSS Editor/CSS Mode.

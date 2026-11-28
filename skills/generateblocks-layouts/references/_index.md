@@ -29,6 +29,7 @@ layout. Examples never authorize shared styles, tokens, or publication.
 | Reusable compositions/pattern imports | `patterns.md` |
 | Existing local/synced pattern or an icon-bearing heading that breaks | `patterns.md`; Icon support in `block-types.md` |
 | Full-site templates or GeneratePress Elements | `template-authoring.md` |
+| Convert an existing rendered page (custom HTML/CSS, another builder) to native blocks | Companion `html-to-generateblocks` skill: `references/rendered-page-conversion.md` + its `scripts/` |
 | CSS delivery, caches, performance | `performance.md` |
 | Authorized MCP/REST publishing | `mcp-publishing.md` before writing |
 | V1 migration | `migrations.md` |

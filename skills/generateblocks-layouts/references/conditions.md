@@ -130,7 +130,7 @@ selector.)
 
 ### Template-level conditions — GeneratePress Elements
 
-When the user runs GeneratePress + GP Premium (true for gauravtiwari.org),
+When the user runs GeneratePress + GP Premium,
 section-level "show on these pages / categories / user states" belongs in a
 **GP Element with Display Rules**, not in block conditions. See
 `template-authoring.md`.

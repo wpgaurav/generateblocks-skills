@@ -81,15 +81,13 @@ The plugin's current core integration forces `is_single()` requests to inline
 mode. Pages and other contexts follow the configured/filtered mode unless a
 fallback condition applies.
 
-### Live gauravtiwari.org state
+### Production state (one site)
 
 Observed 2026-10-27 (free 2.5.0, Pro 2.8.0, WordPress 7.1.3):
 
 - local CSS: inline (the stored `css_print_method` value is ignored);
-- container width: `1366`;
 - no `gblocks_styles` records, so no Pro Global Styles in use (45 published on
   2026-08-26 have since been removed);
-- 4 published Pro conditions.
 
 Recheck before future work. These are site state, not universal defaults.
 

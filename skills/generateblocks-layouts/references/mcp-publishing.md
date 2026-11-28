@@ -112,7 +112,7 @@ Site Agent bundles this skill's references and examples verbatim as its
 6. **Native check.** Open the post in the block editor and confirm every block is
    valid and the post is not dirty (the last step of §3).
 
-Verified result on gauravtiwari.org: a 59-block draft (all skill examples plus
+Verified result on a production site: a 59-block draft (all skill examples plus
 2.5 at-rule cases) saved byte-identical through `save-content`, reopened with 0
 invalid blocks and no dirty state, and `site-context` reported GB 2.5.0 / Pro
 2.8.0. Optional developer tools (`run-wp-cli`, `execute-php`) give read-only
@@ -216,6 +216,23 @@ API or MCP write does not always trigger that collection. If the section
 renders unstyled on the frontend but correct in the editor, the CSS cache is
 stale — re-save from the editor, or flush the GB CSS cache, before concluding
 the markup is wrong.
+
+**An open editor tab overwrites a scripted draft.** WordPress autosaves a
+draft into the post itself. A block-editor tab left open on the same post (for
+example after an in-editor test edit, or one that opened dirty) will save its
+older copy over your write within a minute, and every later check measures the
+wrong content. Close editor tabs on the target before writing, or run
+`wp.data.dispatch('core/editor').lockPostAutosaving('script')` in them; never
+make in-editor test edits on a post you are also writing by script. After each
+write, confirm `post_modified` matches your write time before trusting
+frontend comparisons.
+
+**Large pages exceed some tool caps.** A converted page with local styles can
+pass 1 MB of block markup. Site Agent's `save-content` accepts at most
+1,000,000 characters; above that, stage the markup on the server in chunks
+(for example an autoload-off option) and write it with
+`wp_update_post( wp_slash( [ 'ID' => $id, 'post_content' => $markup ] ) )`
+from the PHP tool. A 1.6 MB page round-tripped byte-identical this way.
 
 **Revisions may not be created.** Not every write path stores a revision. Do
 not rely on "I can just roll back" unless you have confirmed revisions exist

@@ -25,7 +25,7 @@ ICON_FIXTURES = json.loads((HERE / 'fixtures/text-icons.json').read_text())
 
 class SerializerTests(unittest.TestCase):
     def test_layout_scope_uses_real_post_or_four_digit_fallback(self):
-        self.assertEqual(make_layout_id(1178400), 1178400)
+        self.assertEqual(make_layout_id(1234567), 1234567)
         scope = make_layout_id()
         self.assertTrue(1000 <= scope <= 9999)
         self.assertEqual(make_unique_id('hero', scope, 1), f'hero-{scope}-1')
@@ -291,6 +291,56 @@ class PreflightTests(unittest.TestCase):
                 self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
                 if value is not None:
                     self.assertIn('styles', result.stdout)
+
+    def element_markup(self, styles, html_attributes=None, sequence=1):
+        uid = make_unique_id('card', 42, sequence)
+        values = {'uniqueId': uid, 'tagName': 'div', 'styles': styles,
+                  'css': build_css(f'.gb-element-{uid}', styles)}
+        attrs_html = ''
+        if html_attributes:
+            values['htmlAttributes'] = html_attributes
+            attrs_html = ''.join(f' {k}="{v}"' for k, v in html_attributes.items())
+        values['className'] = 'gb-element'
+        attrs = ordered('element', values)
+        return (
+            '<!-- wp:generateblocks/element ' + serialize_attrs(attrs) + ' -->\n'
+            f'<div class="gb-element-{uid} gb-element"{attrs_html}></div>\n'
+            '<!-- /wp:generateblocks/element -->'
+        )
+
+    def test_sibling_blocks_need_a_blank_line(self):
+        first = self.element_markup({'color': '#111'}, sequence=1)
+        second = self.element_markup({'color': '#222'}, sequence=2)
+        tight = self.run_preflight(first + '\n' + second + '\n')
+        self.assertEqual(tight.returncode, 0, tight.stdout)
+        self.assertIn('sibling block seams without one blank line', tight.stdout)
+        native = self.run_preflight(first + '\n\n' + second + '\n')
+        self.assertIn('sibling blocks separated by a blank line', native.stdout)
+
+    def test_empty_valued_html_attribute_warns(self):
+        result = self.run_preflight(self.element_markup({'color': '#111'}, {'inert': '', 'role': 'list'}) + '\n')
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn('empty-valued htmlAttributes', result.stdout)
+
+    def test_id_selector_branch_fails_but_not_boost(self):
+        bad = self.run_preflight(self.element_markup({'#hero &': {'color': '#111'}, '& #intro': {'color': '#222'}}) + '\n')
+        self.assertEqual(bad.returncode, 1, bad.stdout)
+        self.assertIn('styles branches selecting by #id', bad.stdout)
+        boost = self.run_preflight(self.element_markup({'&:not(#x)': {'color': '#111'}}) + '\n')
+        self.assertNotIn('styles branches selecting by #id (want 0) ->', boost.stdout)
+
+    def test_single_quote_inside_data_uri_fails(self):
+        svg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3C/svg%3E"
+        bad = self.run_preflight(self.element_markup({'backgroundImage': f'url("{svg}")'}) + '\n')
+        self.assertEqual(bad.returncode, 1, bad.stdout)
+        self.assertIn('single quote inside a data: URI', bad.stdout)
+        good = self.run_preflight(self.element_markup({'backgroundImage': 'url("' + svg.replace("'", '%27') + '")'}) + '\n')
+        self.assertEqual(good.returncode, 0, good.stdout)
+
+    def test_mixed_logical_and_physical_sides_warn(self):
+        result = self.run_preflight(self.element_markup({'marginBlockEnd': '1rem', 'marginBottom': '0'}) + '\n')
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn('logical and physical properties for the same side', result.stdout)
 
     def test_thick_rounded_surface_fails_without_exception(self):
         result = self.run_preflight(self.block_markup('2px solid #111'))

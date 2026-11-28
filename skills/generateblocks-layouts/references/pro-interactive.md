@@ -101,6 +101,23 @@ generateblocks-pro/tabs
   runtime manages `aria-selected`, `tabindex`, and ID-based control/label links.
   Verify click and arrow/Home/End behavior against the installed version.
 - Frontend: `dist/tabs.js`.
+- Saved classes (Pro 2.8 save functions): the base class, plus
+  `{base}-{uniqueId}` only when the block has `styles`. Bases: `gb-tabs`,
+  `gb-tabs__menu`, `gb-tabs__menu-item`, `gb-tabs__items`, `gb-tabs__item`.
+  Compile local CSS against `.{base}-{uniqueId}`.
+- Runtime state classes: the active menu item gets `gb-block-is-current`; the
+  open panel gets `gb-tabs__item-open`. Style selected/open looks with
+  `&.gb-block-is-current` and `&.gb-tabs__item-open` (children of the current
+  button: `&.gb-block-is-current .gb-text-{childId}` on the button). Do not set
+  `display` in a tab item's base styles: the plugin hides closed items with
+  `.gb-tabs__item{display:none}` (0,1,0), and your base rule would show every
+  panel. Put the panel's display under `&.gb-tabs__item-open`.
+- Converting a scripted tab widget: drop `aria-selected`, `aria-controls`,
+  `tabindex`, `hidden` and similar JS state from buttons/panels (the runtime
+  manages them). Styles captured from a hidden panel carry its `[hidden]` state
+  (`display:none`, no animation); copy the open panel's values to every panel,
+  and turn the selected button's extra styles into a `gb-block-is-current`
+  branch shared by all buttons.
 
 ## 3. Carousel (Pro 2.5+)
 

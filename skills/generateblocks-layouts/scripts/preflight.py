@@ -7,7 +7,7 @@ field-notes.md and design-quality.md deltas. Catches the failures that are
 invisible on inspection: no-op escape tables, misordered keys, CSS cache branches
 missing from styles, class-list drift, and thick rounded surfaces.
 
-    python3 preflight.py section.html --post-id 1173976
+    python3 preflight.py section.html --post-id 42
     python3 preflight.py page.html --links 62      # also assert internal link count
 
 Exit 0 = clean, 1 = failures. Warnings never fail the run.
@@ -170,6 +170,36 @@ def style_has_at_rule_family(styles, family):
         for node in style_nodes(styles)
         for key, value in node.items()
     )
+
+
+def css_property(key):
+    """camelCase styles key -> CSS property; custom and vendor properties pass through."""
+    if key.startswith('-'):
+        return key.lower()
+    return re.sub(r'[A-Z]', lambda m: '-' + m.group(0).lower(), key)
+
+
+def data_uri_has_single_quote(value):
+    """True when a url() data URI contains ' inside its payload (outer quotes excluded)."""
+    for m in re.finditer(r'url\(((?:"[^"]*"|\'[^\']*\'|[^)])*)\)', value):
+        arg = m.group(1).strip()
+        if arg[:1] in ('"', "'") and arg[-1:] == arg[:1]:
+            arg = arg[1:-1]
+        if arg.startswith('data:') and "'" in arg:
+            return True
+    return False
+
+
+LOGICAL_SIDES = {}
+for _base in ('margin', 'padding', 'scroll-margin', 'scroll-padding'):
+    LOGICAL_SIDES.update({
+        f'{_base}-block-start': f'{_base}-top', f'{_base}-block-end': f'{_base}-bottom',
+        f'{_base}-inline-start': f'{_base}-left', f'{_base}-inline-end': f'{_base}-right',
+    })
+LOGICAL_SIDES.update({
+    'inset-block-start': 'top', 'inset-block-end': 'bottom',
+    'inset-inline-start': 'left', 'inset-inline-end': 'right',
+})
 
 
 BACKSLASH_PAIR = chr(92) * 2
@@ -432,6 +462,50 @@ def main():
     chk(re.findall(r'<a class="gb-element-[^"]*"[^>]*>\s*[^<\s][^<]*</a>', src),
         "element <a> containing raw text (want 0 — needs an inner block)")
 
+    # --- editor round-trip hazards (post opens dirty / canvas unstyled) ------
+    empty_values = [
+        f"{name.split('/')[-1]} {attrs.get('uniqueId', '?')}: {k}"
+        for name, raw, attrs in parsed_blocks
+        if isinstance(attrs.get('htmlAttributes'), dict)
+        for k, v in attrs['htmlAttributes'].items()
+        if v == '' and k != 'alt'
+    ]
+    if empty_values:
+        W(f"empty-valued htmlAttributes -> {empty_values[:4]} (the editor drops them on load and the post opens dirty; omit them)")
+    else:
+        O("no empty-valued htmlAttributes")
+
+    seams = [m.group(1) for m in re.finditer(r'(?:<!-- /wp:[^>]*-->|/-->)(\s*)(?=<!-- wp:)', src)]
+    tight = sum(1 for s in seams if s != '\n\n')
+    if tight:
+        W(f"{tight} sibling block seams without one blank line (native serialization uses '\\n\\n' between siblings; the post opens dirty)")
+    else:
+        O("sibling blocks separated by a blank line")
+
+    id_keys, data_quote, mixed_sides = [], [], []
+    for name, raw, attrs in parsed_blocks:
+        uid = attrs.get('uniqueId', '?')
+        styles = attrs.get('styles') if isinstance(attrs.get('styles'), dict) else {}
+        for node in style_nodes(styles):
+            for key, value in node.items():
+                if isinstance(value, dict) and not key.startswith('@'):
+                    if '#' in re.sub(r':not\([^)]*\)', '', key):
+                        id_keys.append(f'{uid}: {key[:40]}')
+                elif isinstance(value, str) and data_uri_has_single_quote(value):
+                    data_quote.append(f'{uid}: {key}')
+            props = {css_property(k) for k, v in node.items() if not isinstance(v, dict)}
+            for logical, physical in LOGICAL_SIDES.items():
+                if logical in props and physical in props:
+                    mixed_sides.append(f'{uid}: {logical}+{physical}')
+    chk(id_keys, f"styles branches selecting by #id (want 0 — the editor does not print block IDs, so the canvas stays unstyled)"
+        f"{' -> '+str(id_keys[:3]) if id_keys else ''}")
+    chk(data_quote, f"single quote inside a data: URI (want 0 — GB re-quotes url() with single quotes; encode ' as %27)"
+        f"{' -> '+str(data_quote[:3]) if data_quote else ''}")
+    if mixed_sides:
+        W(f"logical and physical properties for the same side in one rule -> {mixed_sides[:4]} (the compiler sorts them alphabetically; the physical one always wins)")
+    else:
+        O("no mixed logical/physical side properties")
+
     # --- stray comments ------------------------------------------------------
     stray = [c for c in re.findall(r'<!--(.*?)-->', src, re.S)
              if not c.strip().startswith(('wp:', '/wp:'))]
@@ -439,7 +513,9 @@ def main():
 
     # --- class-list convention ----------------------------------------------
     for kind in ('element', 'text', 'media', 'shape'):
-        cls = re.findall(rf'class="(gb-{kind}[^"]*)"', src)
+        # A single class (unstyled base, or the ID-only outer tag of a native icon
+        # Text block) carries no order information; compare multi-class lists only.
+        cls = [c for c in re.findall(rf'class="(gb-{kind}[^"]*)"', src) if len(c.split()) > 1]
         if not cls: continue
         idf = sum(1 for c in cls if re.match(rf'gb-{kind}-\w+', c))
         basef = len(cls) - idf

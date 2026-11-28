@@ -31,6 +31,7 @@ Start with the selected skill, the shared [authoring contract](skills/generatebl
 - **Conditions** — GB Pro block/menu conditions, form-field conditions, free-plugin alternatives
 - **GB Pro blocks** — accordion, tabs, carousel, navigation, site header, overlays/mega menus, the 2.6 Forms system
 - **Full-site templates** — GeneratePress Elements (loop templates, page heroes, hooks, display rules), FSE block themes
+- **Page conversion** — capture a live page and rebuild it as native blocks with per-block local styles, then measure theme collisions and text drift (Python + Playwright tooling in the HTML skill)
 
 ## Reusable design-system kit
 
@@ -162,7 +163,7 @@ generateblocks-skills/
 | Skill | Purpose |
 |-------|---------|
 | **GenerateBlocks Layouts** | Build anything with GB V2: static sections, query loops, dynamic tags, ACF data, animations, conditions, Pro forms/interactive blocks, full-site templates |
-| **HTML to GenerateBlocks** | Convert HTML/CSS to GenerateBlocks block markup |
+| **HTML to GenerateBlocks** | Convert HTML/CSS, or a live rendered page with the bundled capture/convert/verify scripts, to GenerateBlocks block markup |
 | **Elementor to GenerateBlocks** | Migrate Elementor layouts to clean GB blocks |
 | **Figma to GenerateBlocks** | Convert Figma designs to GB blocks |
 
@@ -270,7 +271,8 @@ Block format (Option A — the plugin auto-injects the id-class):
 
 ## Limitations
 
-- **No external URLs** — Provide HTML, screenshots, or descriptions
+- **External URLs need the conversion scripts** — the HTML skill's `scripts/` capture a rendered page with Playwright; without them, provide HTML, screenshots, or descriptions
+- **Converted pages are heavy** — per-block local styles repeat what one stylesheet shared (expect 1–2 MB of block markup for a long page); animations and non-Tabs scripts are not carried
 - **No custom JavaScript** — interactions are CSS-only, plus GB Pro's built-in
   JS blocks (accordion, tabs, carousel, overlays, instant pagination)
 - **Placeholder images** — Replace with real images after generation

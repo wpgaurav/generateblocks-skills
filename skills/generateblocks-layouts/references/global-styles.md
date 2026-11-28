@@ -235,7 +235,7 @@ Before importing into a site with an established design system:
 - A shared class should make the product/site more coherent, not merely make
   copied markup shorter.
 
-## Live gauravtiwari.org Snapshot
+## Production snapshot (one site)
 
 Observed 2026-08-26:
 

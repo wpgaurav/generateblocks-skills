@@ -211,10 +211,54 @@ width and headings sit hard left in the editor while the frontend is centered.
    set `--mw` from a branch whose value already reads `var(--mw…)`; a
    self-reference makes every block's max-width `none`.
 
+4. **The cap sits on GB's own editor wrapper.** In the editor, every top-level
+   GenerateBlocks block is wrapped in `div.wp-block.gb-is-root-block`. A theme
+   rule such as `.editor-styles-wrapper .wp-block{max-width:var(--content-width)}`
+   caps that wrapper, so the whole layout renders at reading width in the editor
+   only. Block styles cannot reach a parent, and the `--mw` guard above does not
+   apply to it. Give the layout's root element `"align":"full"` with
+   `"className":"gb-element alignfull"` (HTML class `gb-element-{id} gb-element
+   alignfull`); the wrapper then becomes `alignfull` and spans the canvas. Then
+   check the frontend for the theme's own `.alignfull` rules, which now apply to
+   the root and everything inside it (see the next section).
+
 Expected editor differences, not bugs: Pro Conditions are evaluated only at
 render time, so the editor shows every conditional variant at once; and
 `htmlAttributes.id` is not printed on the editor wrapper (find blocks by class
 or text there).
+
+### Theme content styles win on the frontend
+
+Symptom: the editor looks right, but on the frontend paragraphs, list items or
+headings gain bottom margins, images gain a radius, or spacing drifts a few
+pixels per item. Themes style post content through a wrapper class, e.g.
+`.content :where(p, ul, li)` or `.alignfull img`. A `:where()` rule weighs
+(0,1,0), exactly like `.gb-text-{id}`, and the theme stylesheet usually loads
+after GenerateBlocks' inline CSS, so the theme wins every tie.
+
+1. Measure before fixing. On the rendered page, list the theme rules that match
+   each block (`el.matches(rule.selectorText)` across non-GenerateBlocks sheets)
+   and compare computed values with the source. The html-to-generateblocks
+   skill's `scripts/theme_measure.py` does this for a whole page.
+2. Declared by the block, lost to the theme: raise only those declarations with
+   a branch that repeats the base class, `&.gb-element` / `&.gb-text` /
+   `&.gb-media` / `&.gb-shape` (0,2,0). Move the full property family together
+   (shorthand, longhands, logical equivalents) and repeat the boost in every
+   `@media` and state branch that sets the same property; otherwise the boosted
+   base outranks the responsive value.
+3. Not declared by the block, added by the theme: set the property to `revert`
+   in the block's (boosted) styles, so it falls back to the browser default as
+   it did on the source page. Only revert properties whose computed value
+   actually differs, and decide from a build that contains no reverts yet:
+   once reverts are in place the difference disappears from the measurement,
+   and a second pass would drop them again.
+4. A full-width root (`alignfull`) inherits the theme's `.alignfull` rules too,
+   commonly `position:relative`, a high `z-index`, and an `.alignfull img`
+   radius/width. Revert or override them on the root and on the images.
+
+The layout-level reset in `field-notes.md` §7 (`--mbe`) is the lighter option
+for a hand-built page with a few text blocks; per-declaration boosts suit
+conversions where every block already carries resolved values.
 
 ### Hover Not Working
 

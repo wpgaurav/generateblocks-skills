@@ -16,7 +16,7 @@ documented in references/field-notes.md 6 and references/css-mode.md.
 
 Usage:
     from gb_serialize import build_css, make_unique_id, serialize_attrs, ordered
-    uid = make_unique_id('hero', 1173976, 1)
+    uid = make_unique_id('hero', 42, 1)
     a = ordered('element', {"uniqueId":uid,"tagName":"section","styles":S})
     a["css"] = build_css(f".gb-element-{uid}", S)
     print("<!-- wp:generateblocks/element " + serialize_attrs(a) + " -->")

@@ -114,7 +114,7 @@ plugin auto-injects `gb-{type}-{id}` when `styles` is non-empty:
 ### 2.3 Rendered base-class ORDER differs by block type
 
 Not a contradiction to fight — just match the editor. What's really going on
-(verified against live-site exports in `examples/from-gauravtiwari-org/`):
+(verified against live-site exports):
 the order depends on whether the JSON carries `className`.
 
 - **`className` present** (the editor adds `"className":"gb-element"` for
@@ -168,17 +168,17 @@ also omitted `className` and rendered base-class-first.
 
 ```html
 <!-- RIGHT — matches the editor -->
-<!-- wp:generateblocks/text {"uniqueId":"item-1173976-23a","tagName":"h3","styles":{...},"css":"..."} -->
+<!-- wp:generateblocks/text {"uniqueId":"item-4821-23a","tagName":"h3","styles":{...},"css":"..."} -->
 <h3 class="gb-text gb-text-n23a">Blog Setup &amp; Monetization</h3>
 <!-- /wp:generateblocks/text -->
 
 <!-- Do not add source attributes merely to duplicate static body text -->
-<!-- wp:generateblocks/text {"uniqueId":"item-1173976-23a","tagName":"h3","content":"Blog Setup &amp; Monetization","styles":{...},"className":"gb-text"} -->
+<!-- wp:generateblocks/text {"uniqueId":"item-4821-23a","tagName":"h3","content":"Blog Setup &amp; Monetization","styles":{...},"className":"gb-text"} -->
 ```
 
 That measurement describes one editor-authored target, not every record on a
 mixed site. An August 2026 sample of the 100 most recently modified
-GenerateBlocks-bearing records on gauravtiwari.org contained 11,598 GB blocks
+GenerateBlocks-bearing records on a production site contained 11,598 GB blocks
 and mixed `content`/`className` conventions, including generated/imported
 markup. Preserve the target's existing convention. For new static text, omit a
 duplicate `content` attribute; use it when a dynamic binding or the measured
@@ -379,17 +379,17 @@ print(collections.Counter(c.split()[0] for c in re.findall(r'class="(gb-[^"]+)"'
 
 Check the installed versions too — authenticated plugin inventory or read-only
 WP-CLI returns exact versions, which decides whether Pro features are available.
-On 2026-10-27, gauravtiwari.org ran free 2.5.0 + Pro 2.8.0 on WordPress 7.1.3
+On 2026-10-27, a production site ran free 2.5.0 + Pro 2.8.0 on WordPress 7.1.3
 (2.4.1 + Pro 2.7.1 on 2026-08-26),
 with native Mobile at `max-width:767px`. Its recent content still contained many
 custom `max-width:768px` branches. Preserve those existing boundaries; use the
 native query for new work unless the project deliberately defines another one.
 
-Two gauravtiwari.org template traps (MD theme, verified 2026-10-27):
+Template traps on a production theme (verified 2026-10-27):
 
-- **`pbb-template.php` (PBB canvas) prints no `generateblocks-inline-css`.**
-  A GenerateBlocks page on it renders unstyled. Use `builder.php` (full width,
-  site header/footer) or another theme template, and check the rendered page
+- **A blank-canvas template from another page builder printed no
+  `generateblocks-inline-css`.** A GenerateBlocks page on it renders unstyled. Use a
+  full-width theme template with the site header/footer, and check the rendered page
   for the `generateblocks-inline-css` style tag.
 - **Every content template wraps the post in `.format`.** Its typography adds
   `margin-block-end` to `p`, `dl`, `dd`, `ul`, `ol`, `li`, `table` and headings,
@@ -400,13 +400,23 @@ Two gauravtiwari.org template traps (MD theme, verified 2026-10-27):
   each block that needs a bottom margin or sticky position `--mbe`/`--pos` in its
   own `styles`.
 - **The editor caps every nested block at 1920px on full-width templates.**
-  `md-dropins/blocks/css/block-editor.php` sets
+  the theme's editor stylesheet sets
   `.editor-styles-wrapper:is(.page-template-builder-php, …) .wp-block[data-type]
   {max-width:1920px}` (0,4,0), so editor blocks ignore their own `max-width`
   and appear full width and left-aligned while the frontend is correct. Root
   fix: scope it to `.is-root-container > .wp-block`. Layout-level guard: the
   `--mw` pattern in `troubleshooting.md` ("Editor layout differs from the
   frontend").
+- **Templates outside that list cap the top-level wrapper instead** (verified
+  2026-11-28). There the generic `.editor-styles-wrapper .wp-block
+  {max-width:var(--post-width)}` hits GB's editor-only `gb-is-root-block`
+  wrapper, so the whole layout renders at reading width in the editor. Fix: the
+  root element gets `"align":"full"` + `"className":"gb-element alignfull"`.
+  On the frontend the same theme then applies `.alignfull{position:relative;
+  z-index:999}` to the root and `.alignfull img{border-radius:.3rem;
+  width:stretch;height:auto}` to every image inside it; revert `z-index` on the
+  root and the radius/size on images that do not set their own. See
+  troubleshooting.md ("Theme content styles win on the frontend").
 
 A mixed result is normal and fine: a page can carry both legacy (no `className`,
 base-first) and Option A (with `className`, id-first) blocks. Pick the dominant

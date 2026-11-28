@@ -12,7 +12,7 @@ archive loops, single-post templates, 404s, hooks.
 
 | Architecture | When | Templates live in |
 |---|---|---|
-| **GeneratePress + GP Premium Elements** (vendor-recommended; gauravtiwari.org runs this) | GP theme sites. The default choice | Appearance → Elements (Block Elements) |
+| **GeneratePress + GP Premium Elements** (vendor-recommended) | GP theme sites. The default choice | Appearance → Elements (Block Elements) |
 | **GB Pro Site Header / Navigation blocks** | Header built in blocks instead of theme; combines with either architecture | Page content or an Element |
 | **FSE block theme + GB** | The site already uses a block theme (Twenty Twenty-Five etc.) | Site Editor templates / template parts |
 

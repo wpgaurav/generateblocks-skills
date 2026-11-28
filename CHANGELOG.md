@@ -3,6 +3,56 @@
 Notable changes to GenerateBlocks Skills. Entries describe this repository, not
 releases of the GenerateBlocks plugins themselves.
 
+## [2026.11.28] - 2026-11-28
+
+Findings from converting a long production homepage (about 1,400 elements,
+tabs, a shortcode form, mask icons) into native GenerateBlocks with per-block
+local styles, verified in the native editor and against the source at 1440px
+and 390px (GB 2.5 / Pro 2.8, WordPress 7.1).
+
+### Added
+
+- **Rendered-page conversion** in `html-to-generateblocks` (2.1.0):
+  `references/rendered-page-conversion.md` plus `scripts/` — `capture.py`
+  (DOM, every matching CSS rule with media/state/ancestor-state/pseudo-element
+  conditions, computed values), `convert.py` (per-element cascade resolution,
+  per-block local styles, Pro Tabs, mask icons to Shape, `--shortcode` for
+  rendered widgets, theme-collision boosts and sticky reverts),
+  `theme_measure.py` and `posdiff.py` (text-position drift per section).
+  Output is deterministic and every site value is an argument.
+- `generateblocks-layouts/scripts/check_editor.js`: reports invalid blocks, the
+  dirty flag and the first block whose editor re-serialization differs.
+- Preflight checks: sibling blocks without a blank line, empty-valued
+  `htmlAttributes`, `#id` selectors in style branches, single quotes inside
+  `data:` URIs, and mixed logical/physical side properties. Five new tests.
+
+### Fixed
+
+- Examples: sibling blocks in four files were joined by one newline; native
+  serialization uses a blank line, so the editor marked those posts dirty.
+- Preflight's class-order check no longer reports the native icon Text outer
+  tag (ID class only) or its plain `gb-shape` span as mixed order.
+
+### Documentation
+
+- Authoring contract: blank line between siblings; omit empty-valued attributes
+  (except `alt`); never style through `htmlAttributes.id` (the editor does not
+  print it); "valid and not dirty" as the editor check; the compiler's
+  alphabetical declaration order and logical/physical conflicts; repeating the
+  base class for declarations that tie with theme rules, moved as a whole
+  property family across every branch.
+- Troubleshooting: GB's editor-only `gb-is-root-block` wrapper capped at
+  reading width, fixed with a root `align:full`, and the theme `.alignfull`
+  side effects that follow; a new "Theme content styles win on the frontend"
+  section with the boost/revert method.
+- Pro Tabs: saved class pattern, `gb-block-is-current` / `gb-tabs__item-open`
+  state styling, why a panel's base style must not set `display`, and
+  normalizing scripted tab widgets.
+- Publishing: an open editor tab autosaves its stale copy over a scripted draft
+  write; writing pages larger than 1 MB.
+- Site-specific details in older notes (site names, post IDs, theme file paths,
+  live settings) are now generic; the technical findings are unchanged.
+
 ## [2026.10.27.2] - 2026-10-27
 
 Findings from rebuilding gauravtiwari.org's Black Friday deals page in native

@@ -322,7 +322,7 @@ recovery.
 
 ```json
 // RIGHT
-"htmlAttributes":{"href":"https://gauravtiwari.org/contact/"}
+"htmlAttributes":{"href":"https://example.com/contact/"}
 
 // WRONG
 "htmlAttributes":{"href":"/contact/"}

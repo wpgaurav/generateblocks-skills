@@ -2,9 +2,9 @@
 name: html-to-generateblocks
 description: Convert HTML/CSS layouts to GenerateBlocks V2 format with inline styles
 metadata:
-  version: 2.0.0
+  version: 2.1.0
   author: Gaurav Tiwari
-  updated: '2026-09-18'
+  updated: '2026-11-28'
   trigger:
   - HTML to GenerateBlocks
   - convert to GB
@@ -56,6 +56,14 @@ The companion contract contains the familiar static Element/Text path. Load
 requires it. New visual decisions additionally require `design-quality.md`.
 Dynamic data requires `dynamic-tags.md` plus the relevant query/field guide;
 interactive Pro blocks require their native schemas/save output.
+
+## Converting a live page (URL)
+
+When the source is a rendered page rather than supplied HTML/CSS, capture it in
+a headless browser and let the tools resolve the cascade per element: follow
+[the rendered-page pipeline](references/rendered-page-conversion.md) and its
+`scripts/` (capture, convert, theme measurement, position diff). Requires
+Python 3 and Playwright.
 
 ## Delivery
 

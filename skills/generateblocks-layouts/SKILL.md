@@ -44,6 +44,9 @@ contract contains the exact prompt; `styling-scope.md` covers edge cases.
    behavior. Static preflight alone is not proof of editor validity.
 5. For live writes, first read `mcp-publishing.md`; snapshot, splice, read back,
    and verify with `scripts/verify_roundtrip.py`.
+6. To convert an existing rendered page (a URL), use the companion
+   `html-to-generateblocks` skill: `references/rendered-page-conversion.md` and
+   its `scripts/` (capture, convert, theme measurement, position diff).
 
 Keep summaries short: what changed, output path, required Pro features, tests,
 and any unverified behavior. Source conversion does not authorize publication.

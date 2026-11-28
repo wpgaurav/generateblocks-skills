@@ -77,6 +77,18 @@ implementations unless debugging requires it.
   explicit `{}` can become `[]` during a server save. Omit empty `styles` for
   the same reason. Use absolute destinations; preserve intentional fragment
   links when same-page navigation or scripts depend on them.
+- Omit attributes whose value is an empty string (boolean-style `inert=""`,
+  `novalidate=""`); the editor drops them on load and the post opens with
+  unsaved changes. `alt=""` on images is the exception: keep it.
+- Separate sibling blocks with one blank line: `<!-- /wp:… -->` + `\n\n` +
+  `<!-- wp:… -->`, at the top level and inside a parent. A parent's first child
+  follows its opening tag directly and its last child is followed directly by
+  the closing tag (see `examples/basic/`). Without the blank line every block
+  still validates, but the editor re-serializes the page and marks it dirty.
+- Never hook styles to `htmlAttributes.id` (`#id` selectors or `:where(#id)`
+  lists). The editor does not print block IDs on its wrappers, so such rules
+  style the frontend and leave the editor canvas unstyled. Style each block
+  through its own `uniqueId` class.
 - Match native class output. Styled element blocks can use
   `gb-element-{id} gb-element`; styled text commonly uses base-first
   `gb-text gb-text-{id}`. Unstyled native blocks may omit the ID class. Preserve
@@ -114,6 +126,21 @@ keyframes, font declarations, imports, or unsupported nesting unless the user
 explicitly requests external code. Direct CSS
 editing or unusual selectors require `css-mode.md`.
 
+The compiler sorts each rule's declarations alphabetically (shorthand before its
+own longhands), so source order inside a rule is not preserved. Logical and
+physical names for the same side are unrelated to it: `margin-block-end` and
+`margin-bottom` in one rule always resolve to `margin-bottom`. Keep one naming
+scheme per side; when converting, drop whichever loses the source cascade.
+
+A block's own rule is a single class (0,1,0). Theme content rules of the same
+weight that load later (for example `.wrapper :where(p, li, h2)`) win ties.
+When one collides, repeat the block's base class in a branch (`&.gb-element`,
+`&.gb-text`, `&.gb-media`) for the colliding declarations only, and move the
+whole property family with it: shorthand, longhands and logical equivalents,
+in every `@media` and state branch. Moving `margin` alone lets the boosted
+`margin:0` beat a base `margin-bottom`. Details: `troubleshooting.md`
+("Theme content styles win on the frontend").
+
 Native Tablet & Mobile is `@media (max-width:1024px)`; Mobile is
 `@media (max-width:767px)`. Preserve deliberate custom boundaries. Use
 `minmax(0,1fr)` for shrinking grid tracks. Compile compact CSS but retain required
@@ -134,7 +161,7 @@ different delivery paths; consult `performance.md` only for delivery/cache work.
   closed states in the editor and frontend, including mobile; text must not touch
   the edges of a bordered panel.
 - For new/materially changed designs, apply `design-quality.md` and the nearest
-  brand guidance (`gt-design` for GT/Gatilab). No decorative eyebrows, invented
+  brand guidance (the site's own design-system notes or skill). No decorative eyebrows, invented
   zero-padded labels, card soup, or thick borders on rounded surfaces. Retain
   keyboard/focus behavior, readable contrast, and deliberate mobile composition.
 - Write block output to files, not chat. Run `scripts/preflight.py FILE --id-scope
@@ -143,6 +170,12 @@ different delivery paths; consult `performance.md` only for delivery/cache work.
   the affected checks. Use `recovery-rules.md` for the reported symptom.
   Count blocks recursively with the native parser; preflight's displayed count
   covers only its matched attributed free blocks.
+- Editor validity is two checks, not one: every block valid **and** the post
+  not dirty after load. In the editor console, `wp.data.select('core/editor')`
+  `.isEditedPostDirty()` must be `false` and `.getEditedPostContent()` must equal
+  `.getCurrentPostAttribute('content')`. A dirty post means the editor rewrote
+  something (whitespace, dropped attributes, recompiled CSS); find the first
+  differing block before shipping. `scripts/check_editor.js` runs both.
 - Compare the editor canvas with the rendered page for layout, not just validity:
   theme editor CSS can override block widths only in the editor, and theme
   content typography can override margins only on the frontend. Diagnosis and
